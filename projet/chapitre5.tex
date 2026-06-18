@@ -1,0 +1,148 @@
+\chapter{Role-Based Access Control and Sales Points}
+\label{ch:rbac-sales}
+
+\section{Introduction}
+
+This chapter documents two complementary questions: \emph{who} may
+perform an operation, governed by role-based access control, and
+\emph{where} that operation applies, governed by the sales-point scope.
+Together they define the authorization context used by every later
+module. It implements Agile Scrum Sprints~2 and~3, delivering the access
+control and sales-point capabilities of the platform.
+
+\section{Sprint Backlog}
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{>{\bfseries\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{9.9cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{1.6cm}}
+\toprule
+\textbf{ID} & \textbf{User story} & \textbf{Sprint} & \textbf{Priority} \\
+\midrule
+US-5 & As a company administrator, I want to configure roles and permissions so that each user can only perform operations within their assigned scope. & 2 & High \\
+US-6 & As a sales manager, I want to manage physical and online sales points so that users, stock, orders, and promotions can be scoped to the correct channel. & 3 & Medium \\
+\bottomrule
+\end{tabular}
+\caption{Sprint backlog: access control and sales points}
+\label{tab:rbac-sales-backlog}
+\end{table}
+
+\section{Role and Permission Management Module}
+
+The Role and Permission Management module provides configurable tenant
+authorization and prevents operations outside an assigned role, company,
+brand, workspace, or channel scope.
+
+\paragraph{Features.}
+\begin{longtable}{>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endhead
+List the permission codenames & Enumerates the full catalogue of permission codenames available for assignment to roles \\
+Create, view, edit, and delete roles & Provides full lifecycle management of tenant-specific roles \\
+Initialize six baseline role templates & Seeds the tenant with predefined starter roles such as administrator and employee \\
+Assign and remove user roles & Grants or revokes a user's role within the limits of the assigner's own authority \\
+Resolve effective permissions & Computes the set of permissions a user actually holds from their role and scope \\
+Refresh user authorization context & Reloads a user's resolved permissions so changes take effect immediately \\
+Guard endpoints and querysets & Enforces deny-by-default access checks on protected API endpoints and data queries \\
+\bottomrule
+\end{longtable}
+
+\modulespec
+{rbac}
+{Super Admin, CEO, Manager, Brand Manager.}
+{Roles are tenant-specific; deny access when required codename or scope
+is absent; assignment cannot exceed the assigner's authority; interface
+visibility is not authorization.}
+{Deny-by-default security; tenant isolation; immediate revocation
+consistency; auditable assignments; predictable permission-query
+performance; maintainable permission naming.}
+{Database-backed permission, role, and assignment records are resolved by
+shared backend helpers. Tests cover role CRUD, assignments, permission
+checks, and access denial. Redis is not currently used for RBAC caching.}
+{Generate an endpoint/role/tenant test matrix; profile repeated
+permission queries; introduce carefully invalidated caching only if
+measurement justifies it.}
+
+\paragraph{Sequence Diagram.}
+The sequence diagram in Figure~\ref{fig:rbac-sequence} describes the corresponding interaction between the participants.
+
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.70\textwidth]{projet/images/Roles.drawio.png}
+  \caption{Sequence diagram of the Role and Permission Management module}
+  \label{fig:rbac-sequence}
+\end{figure}
+
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{role_list_page.png}
+  \caption{Tenant role and permission administration interface}
+  \label{fig:role-list}
+\end{figure}
+
+\section{Sales Point Management Module}
+
+The Sales Point Management module represents physical POS, manual/web,
+and WooCommerce operating locations so that users, stock, orders,
+promotions, cash movements, and connectors can be scoped correctly.
+
+\paragraph{Features.}
+\begin{longtable}{>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endhead
+List and search sales points & Browses and filters the tenant's configured sales points \\
+Create, view, edit, and remove channels & Provides full lifecycle management of sales channels \\
+Configure POS, web, manual, and WooCommerce types & Sets the operating type of each channel among the supported kinds \\
+Define store type & Specifies the store classification for a channel \\
+Select one company default & Designates a single default channel per company \\
+Assign users & Scopes users to the channels they may operate \\
+Expose brand/channel selectors & Provides brand- and channel-aware selectors for use in forms \\
+Store connector settings & Persists channel connector configuration such as WooCommerce credentials \\
+Record expenses and deposits & Captures cash expenses and deposits associated with a channel \\
+\bottomrule
+\end{longtable}
+
+\modulespec
+{sales-points}
+{Super Admin, CEO, Manager, Brand Manager.}
+{A channel belongs to a brand; brand/code is unique; one default channel
+is allowed per company; connector credentials must remain restricted;
+dependent records preserve channel history.}
+{Secret confidentiality; channel availability; tenant/brand isolation;
+referential integrity; indexed channel/date queries; auditable cash and
+configuration changes.}
+{Django models store channel type, brand, default state, connector data,
+expenses, and deposits. Constraints protect uniqueness/default behavior;
+frontend services provide channel-aware forms and selectors.
+Sales-channel events are broadcast to connected clients in real time
+through Django Channels over WebSockets.}
+{Document encryption and secret rotation; add deactivation that preserves
+history; strengthen connector-health and cash-audit reporting.}
+
+
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{sales_channel_list_page.png}
+  \caption{Administration of physical and online sales points}
+  \label{fig:sales-channel-list}
+\end{figure}
+
+\section{Conclusion}
+
+RBAC defines who may act, while sales points define where the action
+applies. Both modules enforce context used by catalogue, inventory,
+orders, POS, and integration workflows.

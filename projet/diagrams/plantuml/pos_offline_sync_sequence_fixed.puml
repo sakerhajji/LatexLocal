@@ -1,0 +1,111 @@
+@startuml
+title POS Offline Sale and Synchronization
+
+hide footbox
+autonumber
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing true
+skinparam roundcorner 15
+skinparam maxMessageSize 55
+skinparam ParticipantPadding 18
+skinparam BoxPadding 8
+skinparam sequence {
+    ArrowColor #1E3A8A
+    ActorBorderColor #1E3A8A
+    ActorBackgroundColor #DBEAFE
+    ParticipantBorderColor #1E3A8A
+    ParticipantBackgroundColor #EFF6FF
+    ParticipantFontColor #0F172A
+    LifeLineBorderColor #64748B
+    LifeLineBackgroundColor #E2E8F0
+    BoxBorderColor #CBD5E1
+    BoxBackgroundColor #F8FAFC
+    GroupBorderColor #2563EB
+    GroupBackgroundColor #EFF6FF
+}
+
+actor "Cashier" as Cashier #DBEAFE
+
+box "Frontend" #EEF2FF
+participant "POS UI" as UI #E0E7FF
+database "IndexedDB" as IDB #FEF3C7
+end box
+
+box "Backend" #ECFDF5
+participant "POS API" as API #DCFCE7
+participant "Order Service" as OrderSvc #DCFCE7
+participant "Stock Service" as Stock #DCFCE7
+end box
+
+database "PostgreSQL" as DB #FEF3C7
+
+Cashier -> UI: Create offline sale
+activate UI
+
+UI -> IDB: Save pending ticket
+activate IDB
+IDB --> UI: Ticket stored
+deactivate IDB
+
+UI -> IDB: Update local stock
+activate IDB
+IDB --> UI: Cache updated
+deactivate IDB
+
+UI --> Cashier: Print offline receipt
+
+... Connection restored ...
+
+UI -> IDB: Read pending tickets
+activate IDB
+IDB --> UI: Pending ticket
+deactivate IDB
+
+UI -> API: Sync ticket
+activate API
+
+API -> OrderSvc: Validate ticket
+activate OrderSvc
+
+OrderSvc -> Stock: Check stock and prices
+activate Stock
+
+Stock -> DB: Read inventory
+activate DB
+DB --> Stock: Availability
+deactivate DB
+
+alt Conflict detected
+    Stock --> OrderSvc: Reject sync
+    deactivate Stock
+    OrderSvc --> API: Conflict reason
+    deactivate OrderSvc
+    API --> UI: 409 Conflict
+    deactivate API
+    UI -> IDB: Mark FAILED
+
+else Ticket accepted
+    Stock -> DB: Consume stock
+    activate DB
+    DB --> Stock: Stock updated
+    deactivate DB
+    Stock --> OrderSvc: Stock consumed
+    deactivate Stock
+
+    OrderSvc -> DB: Create order
+    activate DB
+    DB --> OrderSvc: Order saved
+    deactivate DB
+
+    OrderSvc --> API: Sync success
+    deactivate OrderSvc
+    API --> UI: 201 Created
+    deactivate API
+    UI -> IDB: Mark SYNCED
+end
+
+UI --> Cashier: Show sync status
+deactivate UI
+
+@enduml

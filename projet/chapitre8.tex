@@ -1,0 +1,406 @@
+\chapter{Business Indicators, Notifications, Optimization, and Validation}
+\label{ch:dashboard-tests}
+
+\section{Introduction}
+
+This chapter covers the parts of the platform that support decision
+making and operational confidence. It presents the dashboard, the
+notifications, and the delivery pipeline, then describes the validation
+strategy and the algorithmic and data access techniques applied across
+the application. This chapter implements Sprint~8 of the Agile Scrum
+plan, which delivers the indicators, the notifications, and the delivery
+automation.
+
+\section{Sprint Backlog}
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{>{\bfseries\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{9.9cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{1.6cm}}
+\toprule
+\textbf{ID} & \textbf{User story} & \textbf{Sprint} & \textbf{Priority} \\
+\midrule
+US-16 & As a manager, I want operational sales data converted into scoped totals, comparisons, daily series, and rankings so that I can make informed management decisions. & 8 & High \\
+US-17 & As a business service, I want tenant-aware business events distributed to eligible recipients so that each user maintains their own notification stream and state. & 8 & Medium \\
+US-18 & As a developer, I want the application packaged, repository checks and deployment automated, traffic routed, and service health verified so that delivery is repeatable and secure. & 8 & High \\
+US-19 & As a developer, I want repeatable evidence that business rules, authorization, persistence, builds, and deployment configuration behave as intended so that revisions can be validated with confidence. & 8 & High \\
+\bottomrule
+\end{tabular}
+\caption{Sprint backlog: indicators, notifications, and delivery}
+\label{tab:dashboard-tests-backlog}
+\end{table}
+
+\section{Dashboard and Reporting Module}
+
+The Dashboard and Reporting module converts operational sales data into
+scoped totals, comparisons, daily series, and rankings for management
+decisions.
+
+\paragraph{Features.}
+\begin{longtable}{>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endhead
+Select date, company, brand, and channel filters & Lets the manager scope indicators by date, company, brand, and channel \\
+Display headline totals & Shows the top-level aggregated totals for the selected scope \\
+Compare with a previous period & Contrasts current metrics against an earlier period \\
+Calculate growth & Derives the variation between the current and the compared period \\
+Return daily time series & Provides metrics broken down by day for trend charts \\
+Rank products & Orders products by their aggregated performance \\
+Combine daily rollups with selected raw order-line aggregation & Mixes precomputed daily indicator records with on-demand aggregation of raw order lines \\
+Cache dashboard responses for 60 seconds & Stores computed responses in Redis with bounded freshness to reduce repeated work \\
+Refresh affected daily buckets after committed model changes & Recomputes the impacted daily indicator records once the originating transaction commits \\
+Render cards, charts, and tables & Presents the results in the React dashboard as cards, charts, and tables \\
+\bottomrule
+\end{longtable}
+
+\modulespec
+{dashboard}
+{Super Admin, CEO, Manager, Brand Manager.}
+{Every metric follows tenant/brand/channel scope; recomputation is
+scheduled after transaction commit; cached values have bounded freshness;
+the same business definition must be used across totals, series, and
+rankings.}
+{Correctness and reproducibility; responsive aggregation; cache
+freshness; tenant isolation; availability; scalable date filtering;
+traceable metric definitions.}
+{Django ORM uses sums, counts, and field expressions. Daily indicator
+records reduce repeated raw-history work, Celery recomputes affected
+buckets, Redis caches responses, and React query/chart libraries render
+the results.}
+{Add controlled performance benchmarks, consistency tests between
+rollups and raw queries, metric documentation, and profiling before
+introducing further in-memory algorithms.}
+
+\paragraph{Sequence Diagram.}
+The sequence diagram in Figure~\ref{fig:dashboard-sequence} describes the corresponding interaction between the participants.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.80\textwidth]{projet/images/Dashboard.drawio.png}
+  \caption{Sequence diagram of the Dashboard and Reporting module}
+  \label{fig:dashboard-sequence}
+\end{figure}
+
+Figure~\ref{fig:dashboard-page} shows the representative dashboard.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Scoped management indicators, trends, and rankings}
+  \label{fig:dashboard-page}
+\end{figure}
+
+\section{Notification Module}
+
+The Notification module distributes tenant-aware business events to
+eligible recipients and maintains each user's notification stream and
+state.
+
+\paragraph{Features.}
+\begin{longtable}{>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endhead
+Create a notification event & Records the originating business event that will be fanned out \\
+Resolve tenant and role audiences & Determines the eligible recipients within tenant scope based on roles \\
+Remove duplicate recipient identifiers & De-duplicates recipient identifiers using a set so each user is targeted once \\
+Bulk-create recipient rows & Atomically creates the recipient records for the resolved audience \\
+List a user's notifications & Returns the notification stream that belongs to the authenticated user \\
+Expose recipient-specific state & Surfaces per-recipient state such as read status \\
+Integrate notifications with navigation and selected business events & Connects notifications to the application navigation and chosen business events \\
+\bottomrule
+\end{longtable}
+
+\modulespec
+{notifications}
+{Super Admin, CEO, Manager, Brand Manager, Employee, Cashier.}
+{Fan-out occurs after the originating transaction commits; recipients
+must remain in tenant scope; duplicate recipient rows are avoided;
+users retrieve only their own permitted stream.}
+{Tenant isolation; transactional consistency; delivery performance;
+traceability; scalable fan-out; availability; predictable retention and
+read-state behavior.}
+{The backend separates event data from recipient records, uses
+on-commit callbacks, a set for recipient de-duplication, and atomic
+bulk creation. Tests cover targeting and recipient behavior. An
+optional Celery task handles notification retention cleanup, intended to
+run under Celery Beat.}
+{Audit event-by-event coverage; define retention; measure large fan-out;
+add delivery retry/observability and analytics for read state.}
+
+\paragraph{Sequence Diagram.}
+The sequence diagram in Figure~\ref{fig:notifications-sequence} describes the corresponding interaction between the participants.
+
+\begin{figure}[H]
+  \centering
+\includegraphics[width=0.80\textwidth]{projet/images/notifications_page.png}
+  \caption{Sequence diagram of the Notification module}
+  \label{fig:notifications-sequence}
+\end{figure}
+
+Figure~\ref{fig:notifications-page} shows the recipient-specific center.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Tenant-aware notification center for the authenticated user}
+  \label{fig:notifications-page}
+\end{figure}
+
+\section{Algorithmic and Data-Access Optimization}
+\label{sec:algorithmic-optimization}
+
+Table~\ref{tab:implemented-optimization} records techniques actually
+observed in the repository.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Implemented technique} & \textbf{Project use} \\
+\midrule
+Database indexes and constraints &
+Support frequent tenant, channel, date, status, external-ID, and contact
+queries while enforcing integrity. \\
+Related-object loading &
+\texttt{select\_related} and \texttt{prefetch\_related} prevent
+per-row relationship queries in user administration. \\
+Sets, maps, and dictionaries &
+Support pack duplicate detection, notification recipient
+de-duplication, permission membership, POS lookup, and quantity
+aggregation. \\
+Breadth-first traversal &
+Rejects circular pack composition before saving. \\
+Database aggregation, rollups, and cache &
+Dashboard totals and rankings use ORM aggregation; selected indicators
+are stored by day and cached in Redis \cite{django-models,redis-datatypes}. \\
+Ordering and pagination &
+Constrain list response size and sort operational records by business
+priority and indexed fields. \\
+Transactions and idempotency &
+Reduce partial updates and repeated side effects in inventory, orders,
+tenant deletion, and synchronization. \\
+\bottomrule
+\end{tabularx}
+\caption{Optimization techniques verified in the implementation}
+\label{tab:implemented-optimization}
+\end{table}
+
+\subsection{Classical Algorithms and the Choices Behind Them}
+
+Prefix sums, binary search, and dynamic programming \cite{clrs} are
+standard techniques for range totals, ordered lookups, and combinatorial
+optimization. They are not present in LkSystem as named in-memory
+implementations, and this is a deliberate engineering choice rather than
+an oversight. The equivalent needs are met at the database level, which
+keeps PostgreSQL the single authoritative source and avoids maintaining
+parallel in-memory structures that could drift from the stored data.
+
+Concretely, range totals over the daily indicator series are produced by
+ORM aggregation and stored as daily rollups cached in Redis, so the
+dashboard does not iterate over individual days in application code.
+Ordered lookups over orders rely on indexed database queries and
+pagination rather than a hand-maintained sorted array. Pack and
+bill-of-materials quantities are direct ratio computations, not dynamic
+programs. Each of these techniques was therefore considered and
+consciously deferred.
+
+Table~\ref{tab:applied-algorithms} records the same three techniques as
+conditional future optimizations, each with the measurement that would
+justify adopting it. Adding them before such evidence exists would
+increase complexity without a demonstrated benefit.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3cm}>{\raggedright\arraybackslash}p{5cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Candidate} & \textbf{Potential use} & \textbf{Adoption condition} \\
+\midrule
+Prefix sums &
+Repeated in-memory range totals over a sorted daily indicator series. &
+Adopt only if profiling shows repeated range summation is a bottleneck
+beyond the current rollups and caching. \\
+Binary search &
+Locating date boundaries or insertion positions in a retained sorted
+collection. &
+Adopt only for a stable large sorted collection. Current exact lookups
+use database and IndexedDB indexes. \\
+Dynamic programming &
+Comparing constrained bundle or production combinations while reusing
+subproblem results. &
+Adopt only after the planning objective and constraints are formally
+defined. Current pack and BOM calculations are not dynamic programs. \\
+\bottomrule
+\end{tabularx}
+\caption{Classical algorithms proposed only for measured future needs}
+\label{tab:applied-algorithms}
+\end{table}
+
+\section{Deployment and DevOps Module}
+
+The Deployment and DevOps module packages the application, automates
+repository checks and deployment, routes HTTPS/HTTP/WebSocket traffic,
+and verifies service health.
+
+\paragraph{Docker Compose configuration.}
+The complete runtime is described declaratively in the root Compose files
+(\texttt{docker-compose.fullstack.yml} for the local full stack and
+\texttt{docker-compose.prod.yml} for production). Under a single
+\texttt{lksystem} project, the file declares the six services, the five
+named volumes, and the bridge network that make up the platform. Each
+service either builds from a Dockerfile (\texttt{backend},
+\texttt{celery-worker}, \texttt{ws}, and \texttt{frontend}) or runs a
+public image (\texttt{db} uses \texttt{postgres:15-alpine} and
+\texttt{redis} uses \texttt{redis:7-alpine}). Startup order is controlled
+with \texttt{depends\_on} combined with
+\texttt{condition:~service\_healthy}, so a container only starts once the
+services it relies on report healthy through their \texttt{healthcheck}
+(for example \texttt{pg\_isready} for the database and
+\texttt{redis-cli~ping} for Redis). Configuration is supplied through an
+\texttt{env\_file} and inline \texttt{environment} variables (database
+host, Redis URLs, and the Celery broker); persistent state is kept in the
+named volumes (\texttt{postgres\_data}, \texttt{redis\_data},
+\texttt{static\_volume}, \texttt{media\_volume}, and \texttt{ssl\_certs});
+and every container communicates over the \texttt{app\_net} bridge
+network. The dedicated \texttt{ws} service runs Daphne for WebSocket
+traffic, while the \texttt{frontend} service runs Nginx to serve the
+compiled React application, terminate TLS, and reverse-proxy requests to
+the backend and the WebSocket service. Listing~\ref{lst:compose} shows a
+representative, redacted excerpt of this definition.
+
+\begin{lstlisting}[caption={Representative excerpt of the Docker Compose definition (credentials redacted)},label={lst:compose}]
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: lksystem
+      POSTGRES_USER: lksystem_user
+      POSTGRES_PASSWORD: ********        # injected from the environment
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lksystem_user -d lksystem"]
+      interval: 5s
+      retries: 10
+  backend:
+    build:
+      context: ./LkSystemBackEnd
+    env_file:
+      - ./LkSystemBackEnd/.env
+    depends_on:
+      db:    { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [app_net]
+volumes:
+  postgres_data:
+networks:
+  app_net:
+    driver: bridge
+\end{lstlisting}
+
+\modulespec
+{devops}
+{Super Admin.}
+{The topology contains \texttt{db}, \texttt{redis},
+\texttt{backend}, \texttt{celery-worker}, \texttt{ws}, and
+\texttt{frontend}; Nginx runs inside the frontend container; deployment
+is runner-local; credentials remain outside source; production evidence
+must be tied to a commit.}
+{Repeatability; secure secret handling; service isolation; TLS
+confidentiality; availability; observable health; rollback and restore
+capability; traceable artifacts; maintainable configuration.}
+{Dockerfiles and Compose package the services; Nginx routes requests;
+Redis supports cache/broker/channels; GitHub Actions builds and deploys
+\cite{docker,nginx-proxy,redis,githubactions}. The application is
+deployed to production on a VPS at \url{https://lksystem.therapybylk.com/}.}
+{Add backend/frontend tests and lint to CI; deploy Celery Beat; retain
+image and migration evidence; test rollback/restore; add monitoring,
+backup, and certificate-renewal evidence.}
+
+Figure~\ref{fig:devops-deployment} shows the application running in
+production.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{The LkSystem application deployed in production}
+  \label{fig:devops-deployment}
+\end{figure}
+
+\section{Testing and Validation Module}
+
+The Testing and Validation module provides repeatable evidence that
+business rules, authorization, persistence, builds, and deployment
+configuration behave as intended.
+
+\modulespec
+{testing}
+{Super Admin.}
+{A stored test is not evidence of a passing run; a successful build is
+not behavioral validation; test data must preserve tenant isolation;
+promotion and frontend behavior cannot be claimed covered without test
+files; deployment evidence must identify the tested commit.}
+{Repeatability; isolation; deterministic results; traceability;
+meaningful coverage; secure test data; acceptable execution time;
+failure visibility; reproducible environment.}
+{Django test modules provide substantial backend coverage. Current CI
+checks configuration, migrations, frontend build, and images, but omits
+the backend test suite, frontend tests, and separate linting.}
+{Make backend tests mandatory in CI; add frontend tests for
+authentication, guarded routes, forms, POS queues, and pricing; create a
+promotion test module; record coverage, benchmarks, and formal user
+acceptance.}
+
+% TODO: Add a redacted CI test-report screenshot tied to a commit.
+
+\section{Tests and Results}
+
+The validation of LkSystem combines automated tests, a live deployment,
+and a clear separation between what is measured and what still requires
+evidence.
+
+On the backend, the repository contains 218 Django test methods that
+cover users, tenants, RBAC, products, bill-of-materials serialization,
+orders, inventory, and notifications. They run locally with the Django
+test runner. They are not yet part of the continuous-integration
+workflow, which currently runs the deployment and migration checks and
+the builds, so making this suite a required gate in continuous
+integration is the first validation improvement.
+% TODO: Insert a screenshot of the 218 backend tests passing, and report
+% the measured coverage percentage once it is collected.
+
+Deployment is the strongest piece of evidence. The application is live in
+production on a virtual private server at
+\url{https://lksystem.therapybylk.com/}, which shows that the six
+containers build, start, and serve real traffic together.
+% TODO: Insert a screenshot of the running application in production.
+
+Several results are deliberately not asserted because they have not been
+measured. Response times, throughput, and uptime would require a
+benchmark protocol that the repository does not yet contain, and business
+adoption and operational gains would require monitoring records and
+stakeholder feedback. Appendix~B lists this evidence as still required.
+Reporting unmeasured numbers would weaken rather than strengthen the
+report.
+% TODO: Add measured response times for one or two key endpoints from the
+% live VPS once a simple benchmark is run.
+
+\section{Conclusion}
+
+Dashboard, notification, delivery, and validation modules complete the
+operational platform. The remaining priorities are measurable
+performance evidence, mandatory behavioral tests in CI, frontend and
+promotion coverage, scheduler deployment, and traceable production and
+acceptance records.

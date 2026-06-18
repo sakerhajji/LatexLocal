@@ -1,0 +1,39 @@
+\chapter*{General Introduction}
+\addcontentsline{toc}{chapter}{General Introduction}
+\markboth{General Introduction}{}
+
+Retail activity becomes hard to coordinate as soon as product data,
+stock, sales, client records, and production information are spread
+across several channels. To stay consistent, a management platform must
+offer two things at once: a shared operational model that every team
+works from, and strict boundaries between companies, brands, sales
+points, and user responsibilities so that each actor sees only what
+concerns them.
+
+This report studies \textbf{LkSystem}, a web application developed
+during a final-year internship for \textbf{LK Cosmetics}, a cosmetics
+company founded in 2024 around its first brand, Therapy by LK. The
+company sells through an online store and a physical stand and needed a
+more structured way to manage its growing operational data across these
+channels.
+
+Technically, LkSystem combines a Django REST API, a React single-page
+application, PostgreSQL, Redis, Celery, Django Channels, Docker
+Compose, Nginx, and GitHub Actions. Its functional scope covers tenant
+administration, dynamic roles and permissions, products and categories,
+inventory and manufacturing, clients, orders, promotions,
+point-of-sale operations, WooCommerce connectors, notifications, and
+business indicators.
+
+A guiding principle of this document is honesty about evidence: it
+describes the system as it is actually implemented in the repository,
+not an idealized target architecture. The report is organized as
+follows. Chapter~\ref{ch:context} introduces the context and the
+working method. Chapter~\ref{ch:requirements} defines the actors and
+the requirements. Chapter~\ref{ch:architecture} presents the
+architecture and the delivery pipeline. Chapters~\ref{ch:setup}
+to~\ref{ch:orders-promotions} explain the main implementation
+increments. Chapter~\ref{ch:dashboard-tests} examines the business
+indicators, the tests, continuous integration, and deployment
+validation. The general conclusion then summarizes the verified result
+and identifies the improvements that remain.

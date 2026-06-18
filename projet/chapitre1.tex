@@ -1,0 +1,212 @@
+\chapter{Project Context and Methodology}
+\label{ch:context}
+
+\section{Introduction}
+
+This chapter sets the scene for the project. It presents the
+organizational context provided for the internship, defines the problem
+that LkSystem addresses, and explains the iterative method used to
+structure the work. Throughout, statements about the company are kept
+separate from facts that can be verified directly in the software
+repository, so that the reader always knows which is which.
+
+\section{Host Organization and Initial Context}
+
+LK Cosmetics is the host organization of this internship. The company was
+founded in 2024, when the entrepreneur Lina Khouili launched her first
+brand, Therapy by LK. The brand started with a focused range of eight
+hair-care products and, as its quality and reputation grew, it expanded to
+twenty-eight products covering hair, face, and body care as well as beauty
+accessories. Figure~\ref{fig:logo-company} shows the logo of LK Cosmetics
+and Figure~\ref{fig:logo-brand} shows the logo of its first brand.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.30\textwidth]{Logo_of_LK_Cosmetics.png}
+  \caption{Logo of LK Cosmetics}
+  \label{fig:logo-company}
+\end{figure}
+
+\vspace{0.3cm}
+
+As the brand became successful, LK Cosmetics began selling online and
+opened its first physical stand in a shopping mall. The company continues
+to grow, with plans to open two additional stands and, building on the
+success of Therapy by LK, to launch further cosmetic brands. This
+trajectory from a single online range toward a multi-brand and
+multi-channel activity is the context in which LkSystem was designed.
+\vspace{0.3cm}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.4\textwidth]{therapy-by-lk-logo.png}
+  \caption{Logo of the Therapy by LK brand}
+  \label{fig:logo-brand}
+\end{figure}
+\vspace{0.3cm}
+
+\section{Existing Situation}
+
+Before LkSystem, LK Cosmetics coordinated its daily activity without a
+single unified and secure platform. The company relied mainly on paper
+records, Google Sheets, and a set of separate tools to manage orders,
+stock, clients, invoices, and internal follow-up. The online store ran on
+WooCommerce and was operated through external plugins, while the physical
+sales points were handled separately, so the orders coming from the two
+sources were never processed through one centralized workflow. This made
+information difficult to track and to update in real time.
+
+The online channel itself depended on WooCommerce and on the plugins
+added to it. A plugin was used to forward the orders to the delivery
+provider, but this arrangement did not offer a proper connection to the
+delivery interface and it could not handle returned orders. The
+processing of a return therefore had to be done by hand across several
+tools, which left the link between an online order, its delivery, and its
+possible return fragile and incomplete.
+
+Stock management was performed manually and location by location, on
+Google Sheets and on paper. This created limited visibility across the
+different sales channels and made it hard to know the exact availability
+of a product at any given moment. As a result, stock updates, product
+movements, and availability checks depended heavily on manual
+communication between team members.
+
+Client information was not centralized either. Data about customers,
+orders, invoices, and sales operations was spread across different files
+and tools. In addition, the existing interfaces were not user-friendly,
+which made daily operations slower and more complicated for the staff.
+Another major issue was the lack of proper access control, because every
+user could reach sensitive data such as invoices, client details, and
+operational information even when that access was not required by their
+role.
+
+There was also no reliable traceability, because none of these tools kept
+proper activity logs. The company could not easily identify who performed
+a given action, when a stock update was made, who modified an order, or
+how an invoice was created or changed. When an employee made a mistake,
+there was no record that allowed the team to find where and when it
+happened. This made it difficult to follow the history of operations,
+detect mistakes, assign responsibility, or audit the flow of information
+between team members and sales channels.
+
+This situation increased the risk of errors, duplicated information,
+missing updates, inconsistent data, and unauthorized access to sensitive
+information. As the activity grew, moving information manually between
+people, paper documents, Google Sheets, and external tools became
+increasingly difficult to manage. These limitations showed the need for a
+centralized platform able to organize operations, secure access to
+information, improve stock visibility, ensure traceability, and simplify
+the management of orders, clients, and invoices.
+
+\section{Problem Statement}
+
+The technical question that guided the project can be formulated as
+follows:
+
+\begin{quote}
+How can a single web platform coordinate multi-company, multi-brand, and
+multi-channel retail operations while preserving tenant boundaries,
+tolerating intermittent connectivity at the point of sale, and remaining
+deployable through a repeatable container workflow?
+\end{quote}
+
+This question translates into five engineering objectives:
+
+\begin{itemize}
+  \item model companies, brands, channels, users, and clients;
+  \item enforce dynamic role and permission checks;
+  \item unify products, stock, production, orders, and promotions;
+  \item expose operational data through a usable React interface;
+  \item package and validate the system with Docker and GitHub Actions.
+\end{itemize}
+
+\section{Proposed Solution}
+
+LkSystem is organized as a browser-based frontend that communicates with
+a Django REST API. PostgreSQL stores the business records, while Redis
+supports caching, sessions, asynchronous tasks, and Channels. Celery
+runs background work, and Daphne serves the WebSocket connections.
+Nginx delivers the compiled frontend and proxies both HTTP and
+WebSocket traffic toward the backend.
+
+Figure~\ref{fig:solution-overview} gives a project-wide view of the
+solution. It is best read as a functional overview: users interact with
+a single web application, while the backend coordinates the business
+modules and the WooCommerce connector.
+
+\begin{figure}[htbp]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Functional overview of the proposed LkSystem solution}
+  \label{fig:solution-overview}
+\end{figure}
+
+\section{Development Method: Agile Scrum}
+
+The project was conducted using the \textbf{Agile Scrum} methodology
+\cite{scrumguide,agilemanifesto}. Agile development favours short,
+iterative cycles and continuous feedback over a single long
+specification phase, which suited a project whose scope was broad and
+whose priorities could be refined as the work progressed.
+
+\paragraph{Adaptation to a single-engineer project.}
+Since the project was developed by a single engineer, Scrum was adapted
+to the context of an individual project. I was responsible for the
+development tasks, sprint organization, implementation, testing, and
+technical decisions. The CEO acted as the main stakeholder and product
+validator by defining the functional needs, reviewing the delivered
+features, and validating whether each implementation met the expected
+requirements. Therefore, the project followed an Agile iterative
+approach inspired by Scrum, with a backlog, short development
+iterations, regular reviews, and incremental validation.
+
+\paragraph{Artifacts.}
+The work was organized around the three Scrum artifacts. The
+\emph{product backlog} gathered all the required capabilities of the
+platform (presented in Chapter~\ref{ch:requirements}). Each iteration
+selected a subset of these items into a \emph{sprint backlog}, and every
+sprint produced a usable \emph{increment} of the application.
+
+\paragraph{Events.}
+Each sprint opened with a planning step that chose the items to deliver,
+proceeded with daily development, and closed with a review of the
+increment and a short retrospective with the supervisor. The weekly
+exchanges with the company and academic supervisors provided the regular
+feedback loop on which Agile relies.
+
+The project was divided into \textbf{eight sprints}, each delivering one
+coherent increment: initial setup, access control, sales channels,
+catalogue, inventory and production, orders and clients, promotions and
+point of sale, and finally indicators and delivery automation. These
+sprints are detailed, with their backlog, in the implementation
+chapters. The repository history and the current source code are the
+main technical evidence used in this report; the detailed meeting
+records would require separate project-management evidence.
+
+Figure~\ref{fig:gantt} shows the planning view that was retained. It
+illustrates the relative ordering of the work packages rather than
+proving exact completion dates.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{gantt.png}
+  \caption{Project planning view}
+  \label{fig:gantt}
+\end{figure}
+
+\section{Scope and Evidence Boundaries}
+
+This report covers the implemented frontend, the backend, the
+database-facing models, the Docker Compose files, the Nginx
+configuration, the GitHub Actions workflows, and the automated backend
+tests. The application is deployed to production and is publicly
+accessible at \url{https://lksystem.therapybylk.com/}. Commercial
+adoption and measured business improvement are not inferred from source
+code alone, and they would require monitoring records and
+stakeholder-acceptance documents.
+
+\section{Conclusion}
+
+LkSystem tackles a broad coordination problem through a modular web
+platform and a repeatable delivery process. The next chapter turns this
+context into a precise set of actors, requirements, and an
+implementation backlog grounded in the existing application.

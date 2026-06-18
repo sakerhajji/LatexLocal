@@ -1,0 +1,259 @@
+\section{Technology Choices and Justification}
+\label{sec:technology-comparison}
+
+The technology stack of LkSystem was selected under three practical
+constraints that shaped the whole project: it was built by a
+\emph{single engineer}, within the \emph{short timeframe} of a
+final-year internship, and with the explicit intention of
+\emph{integrating AI features in the future} (for example product
+recommendation, demand forecasting, or a customer-support assistant).
+These three priorities were weighed together with four classical
+criteria: scalability, maintainability, community and ecosystem, and fit
+with the project.
+
+Each decision is presented below as a comparison table that rates every
+candidate technology against these criteria on a four-level scale
+(\textbf{Very high}, \textbf{High}, \textbf{Medium}, \textbf{Low}). Each
+table is followed by a short justification of the final choice. The
+criteria themselves are defined in Table~\ref{tab:criteria-legend}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{4cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterion} & \textbf{Meaning} \\
+\midrule
+Single-engineer suitability & How well one developer can cover a large
+functional surface without assembling and maintaining many separate
+tools. \\
+Development speed & How quickly working features can be delivered within
+the short timeframe of the internship. \\
+Future AI integration & How well the technology is positioned to add AI
+and machine-learning features later (for example recommendation,
+forecasting, or an assistant). \\
+Scalability & The ability to handle more data, users, and traffic without
+a structural rewrite. \\
+Maintainability & Clear conventions, readability, and long-term ease of
+correction and extension. \\
+Community \& ecosystem & The size and activity of the community and the
+availability of ready-made libraries. \\
+Fit with LkSystem & How naturally the technology matches the
+multi-tenant, API-driven design of the project. \\
+\bottomrule
+\end{tabularx}
+\caption{Definition of the comparison criteria}
+\label{tab:criteria-legend}
+\end{table}
+
+\subsection{Backend Framework}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{>{\bfseries\raggedright\arraybackslash}p{4.0cm}*{4}{>{\centering\arraybackslash}p{2.3cm}}}
+\toprule
+\textbf{Criterion} & \textbf{Django} & \textbf{Laravel} &
+\textbf{Express.js} & \textbf{Spring Boot} \\
+\midrule
+Single-engineer suitability & Very high & Medium & Low & Low \\
+Development speed & Very high & High & Medium & Medium \\
+Future AI integration & Very high & Low & Medium & Medium \\
+Scalability & High & High & High & Very high \\
+Maintainability & High & High & Medium & High \\
+Community \& ecosystem & Very high & High & Very high & High \\
+Fit with LkSystem & Very high & Medium & Medium & Medium \\
+\midrule
+\textbf{Outcome} & \textbf{Selected} & Alternative & Alternative &
+Alternative \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of backend frameworks against the project criteria}
+\label{tab:backend-comparison}
+\end{table}
+
+\paragraph{Reason for the choice.}
+Django is selected. Its ``batteries-included'' design lets a single
+engineer deliver the ORM, authentication, migrations, the administration
+site, and a REST API (through DRF) without assembling many separate
+libraries, which directly serves the short internship timeline
+\cite{django,drf}. Just as importantly, Django is written in Python --
+the dominant language of modern AI and machine learning -- so future
+features such as recommendation, forecasting, or an assistant can be
+added in the same language and runtime. Its ORM and migrations also map
+cleanly onto the relational, multi-tenant domain of LkSystem.
+
+\subsection{Frontend Framework}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{>{\bfseries\raggedright\arraybackslash}p{4.1cm}*{3}{>{\centering\arraybackslash}p{2.85cm}}}
+\toprule
+\textbf{Criterion} & \textbf{React} & \textbf{Angular} & \textbf{Vue.js} \\
+\midrule
+Single-engineer suitability & High & Medium & High \\
+Development speed & High & Medium & High \\
+Future AI integration & High & Medium & Medium \\
+Scalability & High & High & Medium \\
+Maintainability & High & High & High \\
+Community \& ecosystem & Very high & High & Medium \\
+Fit with LkSystem & Very high & Medium & Medium \\
+\midrule
+\textbf{Outcome} & \textbf{Selected} & Alternative & Alternative \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of frontend frameworks against the project criteria}
+\label{tab:frontend-comparison}
+\end{table}
+
+\paragraph{Reason for the choice.}
+React, written in TypeScript and built with Vite, is selected. Its
+component model and very large ecosystem (forms, server-state, charts)
+let one engineer assemble a rich management dashboard quickly
+\cite{react,vite}. That same ecosystem already provides mature building
+blocks for AI-driven interfaces -- streaming assistants, recommendation
+panels, and chat components -- which keeps the door open for the planned
+AI features. React also fits the decoupled, API-driven architecture of
+the project naturally.
+
+\subsection{Database}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{>{\bfseries\raggedright\arraybackslash}p{4.0cm}*{4}{>{\centering\arraybackslash}p{2.3cm}}}
+\toprule
+\textbf{Criterion} & \textbf{PostgreSQL} & \textbf{MySQL} &
+\textbf{SQLite} & \textbf{MongoDB} \\
+\midrule
+Single-engineer suitability & High & High & Very high & Medium \\
+Development speed & High & High & Very high & Medium \\
+Future AI integration & Very high & Medium & Low & Medium \\
+Scalability & High & High & Low & High \\
+Maintainability & High & High & Medium & Medium \\
+Community \& ecosystem & Very high & Very high & High & High \\
+Fit with LkSystem & Very high & High & Low & Low \\
+\midrule
+\textbf{Outcome} & \textbf{Selected} & Alternative & Alternative &
+Alternative \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of databases against the project criteria}
+\label{tab:database-comparison}
+\end{table}
+
+\paragraph{Reason for the choice.}
+PostgreSQL is selected. It provides the relational integrity and
+transactions that inventory reservations, order transitions, and tenant
+boundaries require \cite{postgresql,postgres-transactions}. For the AI
+roadmap, the \texttt{pgvector} extension lets the same database store and
+search vector embeddings, which enables future recommendation or
+semantic-search features without introducing a separate data store. It
+is also a first-class, fully documented Django backend, which keeps the
+setup fast for a single engineer.
+
+\subsection{Authentication}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{>{\bfseries\raggedright\arraybackslash}p{5.6cm}*{3}{>{\centering\arraybackslash}p{2.5cm}}}
+\toprule
+\textbf{Criterion} & \textbf{JWT} & \textbf{Session} & \textbf{Basic} \\
+\midrule
+Single-engineer setup & High & High & High \\
+Stateless \& scalable & High & Low & Medium \\
+Fit for a decoupled SPA + REST API & High & Medium & Low \\
+Security maturity & High & High & Medium \\
+\midrule
+\textbf{Outcome} & \textbf{Selected} & Alternative & Alternative \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of authentication approaches against the project criteria}
+\label{tab:authentication-comparison}
+\end{table}
+
+\paragraph{Reason for the choice.}
+JSON Web Tokens (JWT), issued through Simple JWT, are selected
+\cite{jwt,simplejwt}. Stateless tokens fit a decoupled React client and
+REST API and avoid a server-side session store, and Simple JWT
+integrates with DRF in very little code. The report notes honestly that
+refresh-token storage and revocation still require hardening, which is
+listed as future work.
+
+\subsection{Infrastructure and Deployment}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm}>{\bfseries\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Concern} & \textbf{Selected} & \textbf{Main alternative} &
+\textbf{Reason} \\
+\midrule
+Packaging \& environments & Docker Compose & Manual host installation &
+One command reproduces the six services identically. \\
+Web serving \& routing & Nginx & Direct Gunicorn/Daphne exposure &
+Serves the SPA and routes HTTP and WebSocket traffic with TLS. \\
+CI/CD & GitHub Actions & Manual deployment & Repeatable builds, checks,
+and runner-local deployment. \\
+Shared runtime state & Redis & Process-local memory & Cache, Celery
+broker, and channel layer shared across processes. \\
+TLS certificates & Let's Encrypt & Manual certificates & Automated
+issuance and renewal. \\
+\bottomrule
+\end{tabularx}
+\caption{Infrastructure decisions and their alternatives}
+\label{tab:infrastructure-comparison}
+\end{table}
+
+\paragraph{Reason for the choice.}
+Together, Docker Compose, Nginx, GitHub Actions, Redis, and Let's Encrypt
+let a single engineer run, route, secure, and deploy a six-service
+application reproducibly
+\cite{docker,nginx,redis,githubactions,letsencrypt}. The containerized
+approach also makes it straightforward to add an isolated AI or inference
+service later without disturbing the existing services.
+
+\subsection{Summary of the Selected Technologies}
+
+Table~\ref{tab:tech-decision} recaps the chosen technology for each layer
+of the platform and the primary reason behind it.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3cm}>{\bfseries\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Layer} & \textbf{Selected technology} & \textbf{Primary reason} \\
+\midrule
+Backend & Django + DRF & Productive Python stack and an ideal base for
+future AI. \\
+Frontend & React + TypeScript & Fast dashboard build and an AI-ready UI
+ecosystem. \\
+Database & PostgreSQL & Transactions plus \texttt{pgvector} for future AI
+search. \\
+Infrastructure & Docker, Nginx, Redis, GitHub Actions & Reproducible
+single-engineer delivery. \\
+Authentication & JWT (Simple JWT) & Stateless authentication for a
+decoupled client. \\
+\bottomrule
+\end{tabularx}
+\caption{Selected technology for each layer of LkSystem}
+\label{tab:tech-decision}
+\end{table}

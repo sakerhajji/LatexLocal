@@ -1,0 +1,293 @@
+\chapter{Software Architecture and Delivery Infrastructure}
+\label{ch:architecture}
+
+\section{Introduction}
+
+This chapter presents the implemented frontend and backend
+architecture, the container topology, the reverse-proxy configuration,
+and the GitHub Actions workflows. It also records, openly, the
+infrastructure gaps that affect how deployment claims should be
+interpreted.
+
+\section{Application Architecture}
+
+LkSystem follows a client--server architecture. The React single-page
+application calls a Django REST API over HTTP, while a few selected
+operational updates travel over Django Channels and WebSockets.
+Persistent business data lives in PostgreSQL, and Redis is configured to
+play four roles at once, namely the cache, the session store, the Celery
+broker, and the channel layer.
+
+\paragraph{Request flow.}
+The browser first downloads the static application from Nginx. Requests
+that target the API and administration paths are proxied to the Django
+HTTP service, and WebSocket requests are proxied to Daphne. Django, in
+turn, reads from PostgreSQL and Redis and can enqueue work for the
+Celery worker. This textual flow complements the logical and physical
+views presented in the next two sections.
+
+\section{Logical Architecture}
+
+Logically, LkSystem is organized as a layered architecture in which each
+layer has a single responsibility and communicates with the next one
+through a well-defined interface. This separation keeps the user
+interface, the business rules, and the data independent of one another,
+so each part can evolve without forcing changes in the others.
+
+The presentation layer is the React single-page application that runs in
+the browser. It handles routing, forms, input validation, and the
+rendering of the dashboards, and it holds only the client state needed by
+the interface. It never enforces a business rule by itself.
+
+The application layer is the Django REST API. It exposes the endpoints
+consumed by the frontend and concentrates the business logic in its
+viewsets and services, including server-side price computation, stock
+movements, order transitions, and the role-based permission checks. Two
+specialized components extend this layer, namely the Celery worker that
+runs background tasks and the Django Channels consumers that push
+real-time updates over WebSockets.
+
+The data layer holds the state of the system. PostgreSQL is the
+authoritative relational store for every business record, while Redis
+provides the cache, the Celery message broker, and the channel layer used
+by the real-time components. Figure~\ref{fig:logical-architecture}
+presents this layered view.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{logical.png}
+  \caption{Logical architecture of LkSystem}
+  \label{fig:logical-architecture}
+\end{figure}
+
+\section{Physical Architecture}
+
+Physically, the whole platform runs on a single virtual private server.
+On that host, Docker Compose runs the six containers of the application on
+a private bridge network, so the services address one another by name and
+are not individually exposed to the outside. The per-service detail of
+this topology is given later in Table~\ref{tab:compose-services}.
+
+The only public entry point is the frontend container, which runs Nginx.
+It terminates TLS and reverse-proxies the incoming traffic to the right
+internal service, sending the API and administration requests to the
+Gunicorn backend and the WebSocket connections to the Daphne service. The
+backend container and the Celery worker reach PostgreSQL and Redis over
+the same internal network. External actors, namely the browsers of the
+staff and the WooCommerce store, reach the platform only over HTTPS at the
+public domain \url{https://lksystem.therapybylk.com/}.
+Figure~\ref{fig:physical-architecture} presents this deployment view.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{physic.png}
+  \caption{Physical architecture of LkSystem}
+  \label{fig:physical-architecture}
+\end{figure}
+
+\section{Backend}
+
+The backend is built on Django 5 and Django REST Framework
+\cite{django,drf}. Its local applications cover users, companies,
+brands, sales channels, categories, products, promotions, inventory,
+clients, orders, RBAC, business intelligence, and notifications. Models
+and serializers define the domain contract, while viewsets and services
+apply the business and access rules.
+
+Django Channels \cite{channels} adds asynchronous consumers for selected
+order, inventory, and sales-channel events. Celery \cite{celery} handles
+the background jobs. The HTTP container runs Gunicorn, whereas the
+dedicated WebSocket service runs Daphne; importantly, a single
+entrypoint does not launch both servers.
+
+\section{Multi-Tenant Isolation}
+
+Because several companies share one deployment of the REST API
+\cite{fielding2000rest}, the most important security property of LkSystem
+is that a user of one tenant can never read or modify the data of
+another. This property is enforced on the server for every request, and
+it is built from four cooperating layers rather than a single check. The
+authorization model follows the role-based access control approach
+\cite{sandhu1996rbac}, in which permissions are attached to roles and
+roles to users within a tenant.
+
+\paragraph{Resolved scope.}
+A request carries a JSON Web Token that identifies the user. From the user
+record the backend resolves the active scope, namely the current company,
+the allowed brands, the current brand, and the assigned sales point. This
+resolved scope, not the client, decides which records are visible.
+
+\paragraph{Capability check.}
+Each protected endpoint declares the permission codenames it requires. A
+shared permission class resolves the codenames the user holds within the
+current company and denies the request when a required codename is absent.
+The check is deny-by-default, so an endpoint that omits a declaration is
+closed rather than open. Roles are resolved from the database on every
+request and are not yet cached.
+
+\paragraph{Queryset filtering.}
+Reading a list never returns the whole table. Each viewset filters its
+queryset by the resolved company, and brand-scoped roles such as Brand
+Manager are narrowed further to their allowed brands and channels. A
+Manager of company A therefore receives only company A data, although the
+same endpoint serves every tenant.
+
+\paragraph{Object-level validation.}
+Access to a single record and every write are validated against the same
+scope, and changes that touch several records run inside a database
+transaction so that a partial update cannot leave the data inconsistent
+\cite{harder1983acid}. A forged identifier for another tenant record is
+rejected rather than served, which closes the insecure direct object
+reference path that a shared multi-tenant API would otherwise expose.
+
+These four layers mean that isolation does not depend on the interface
+hiding a control. The interface only reflects what the server already
+enforces. The residual risk is that a newly added endpoint could forget
+the queryset filter. It is mitigated by the deny-by-default capability
+gate and by the shared scoping helpers, and it is the reason a generated
+endpoint and role test matrix is listed as future work.
+
+\section{Security}
+
+LkSystem applies several standard protections and also carries residual
+risks that this report states rather than hides. Server-side
+authorization is its strongest property. Every business action is gated
+by a permission codename and scoped to the tenant, as described above, so
+the React client is never trusted to enforce access.
+
+The main residual weakness concerns the JSON Web Tokens. The refresh
+token is currently stored in browser local storage, which is readable by
+JavaScript and would therefore be exposed if a cross-site scripting flaw
+were introduced in the frontend. Local logout clears the client state but
+does not blacklist the refresh token on the server, so a leaked refresh
+token stays valid until it expires. Moving the refresh token to an
+HttpOnly cookie and adding server-side revocation are the planned
+mitigations.
+
+Cross-tenant direct object reference is addressed by the object-level
+validation of the previous section. Secret material such as database and
+WooCommerce credentials is supplied through environment files and kept out
+of the source repository. The WooCommerce connector still needs
+verification of inbound webhook authenticity, because an unauthenticated
+webhook endpoint could otherwise be used to inject events. The OWASP Top
+Ten \cite{owasp} is the checklist against which these items are tracked.
+The honest summary is that authorization and tenant isolation are solid,
+while token handling and webhook authenticity are the two areas that
+still require hardening.
+
+\section{Frontend}
+
+The frontend uses React 19, TypeScript, and Vite \cite{react,vite}.
+React Router defines the authenticated application routes. TanStack
+Query \cite{reactquery} manages the server state and request caching,
+Zustand stores selected client state, React Hook Form and Zod handle
+forms and validation, Recharts renders the dashboard graphics, and
+Tailwind CSS provides the styling.
+
+API access is split into domain services for authentication, users,
+RBAC, companies, brands, channels, products, inventory, manufacturing,
+clients, orders, promotions, notifications, BI, and POS operations. A
+service worker and IndexedDB support the limited offline POS workflow
+described in Chapter~\ref{ch:orders-promotions}. No automated frontend
+test files were found during the repository audit, which the report
+treats as a real coverage gap rather than an omission of detail.
+
+\input{projet/technology_comparison.tex}
+
+\section{Docker Compose Topology}
+
+Docker \cite{docker} is used both for development and for
+production-oriented packaging. Both root Compose files define the same
+six services, summarized in Table~\ref{tab:compose-services}.
+
+\begin{table}[htbp]
+\centering
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Service} & \textbf{Runtime} & \textbf{Responsibility} \\
+\midrule
+\texttt{db} & PostgreSQL 15 & Persistent relational data. \\
+\texttt{redis} & Redis 7 & Cache, sessions, Celery broker, and channel
+support. \\
+\texttt{backend} & Gunicorn/\allowbreak Django &
+REST API, admin, static, and media
+HTTP endpoints. \\
+\texttt{celery-worker} & Celery & Asynchronous task execution. \\
+\texttt{ws} & Daphne/ASGI & WebSocket connections. \\
+\texttt{frontend} & Nginx & Compiled React assets, TLS termination, and
+reverse proxy. \\
+\bottomrule
+\end{tabularx}
+\caption{Services in the supplied Docker Compose files}
+\label{tab:compose-services}
+\end{table}
+
+The backend image relies on a multi-stage Python 3.11 build and runs
+under a non-root application user. The frontend image builds the Vite
+application with Node 20 and copies the output into an Nginx 1.27 image.
+Nginx \cite{nginx} handles the SPA fallback and proxies the API,
+WebSocket, admin, media, static, health, and configured WordPress paths.
+
+The local full-stack definition prepares self-signed TLS material,
+whereas the production-oriented file mounts certificate paths from the
+host. The repository also contains a host-side installation script for
+Let's Encrypt \cite{letsencrypt}, but it does not define a Certbot
+container.
+
+\paragraph{Scheduler limitation.}
+A periodic WooCommerce schedule is declared in the Celery configuration,
+yet neither Compose file starts Celery Beat. As a consequence, periodic
+execution is not guaranteed by the supplied topology unless a scheduler
+is started externally or a dedicated Beat service is added.
+
+\section{GitHub Actions}
+
+The continuous-integration workflow is built on GitHub Actions
+\cite{githubactions}. It runs on pushes to the \texttt{dev} branch and
+on pull requests that target \texttt{main}. Its repository-visible
+checks are listed in Table~\ref{tab:ci-checks}.
+
+\begin{table}[htbp]
+\centering
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Stage} & \textbf{Implemented check} \\
+\midrule
+Backend & Install the Python requirements, run the Django deployment
+checks, check for missing migrations, and apply migrations. \\
+Frontend & Run \texttt{npm ci}, execute the TypeScript and Vite
+production build, and upload the build artifact. \\
+Containers & Build the backend and frontend images as a packaging
+sanity check. \\
+\bottomrule
+\end{tabularx}
+\caption{Checks implemented in the CI workflow}
+\label{tab:ci-checks}
+\end{table}
+
+The workflow does not currently run the Django test suite, a frontend
+test suite, or a separate lint command. A successful CI run therefore
+validates the configuration and the builds, but not the full
+application behaviour.
+
+\section{Deployment Workflow}
+
+The deployment workflow is triggered by changes on \texttt{main} or by
+manual dispatch. It first builds the images, then targets a self-hosted
+runner labelled for LkSystem. On that runner it updates the working
+tree, invokes the deployment script, prunes unused images, and performs
+an HTTPS health check.
+
+This is a runner-local deployment rather than an SSH action launched
+from a GitHub-hosted runner. Following this procedure, the application
+has been deployed to production on a virtual private server (VPS) and is
+publicly accessible at \url{https://lksystem.therapybylk.com/}.
+
+\section{Conclusion}
+
+The architecture cleanly separates the browser, the HTTP API, the
+WebSocket server, the background worker, and the data services, and it
+packages them into six containers. GitHub Actions supplies meaningful
+build automation, and the application is deployed to production. Running
+the test suite in continuous integration and deploying a periodic
+scheduler remain the main areas for improvement.

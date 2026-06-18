@@ -1,0 +1,372 @@
+\chapter{Clients, Orders, Promotions, and Commerce Channels}
+\label{ch:orders-promotions}
+
+\section{Introduction}
+
+This chapter follows a sale through its entire operational life: from
+client information and order handling, to promotion pricing, then to
+point-of-sale activity, the offline queues that protect it, and finally
+the WooCommerce synchronization that ties the platform to external
+storefronts. It implements the work planned for Agile Scrum sprints~6
+and~7.
+
+\section{Sprint Backlog}
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{>{\bfseries\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{9.9cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{1.6cm}}
+\toprule
+\textbf{ID} & \textbf{User story} & \textbf{Sprint} & \textbf{Priority} \\
+\midrule
+US-11 & As a sales agent, I want to centralize customer identity, contact information, loyalty, and sales history so that I can attach reliable clients to orders and POS tickets. & 6 & High \\
+US-12 & As an order manager, I want to coordinate manual, POS, and WooCommerce orders from creation through confirmation, completion, cancellation, return, or exchange so that the workflow stays consistent and traceable. & 6 & High \\
+US-13 & As a marketing manager, I want to define time-bound product campaigns by channel and apply eligible rules during sales so that pricing reflects active promotions. & 7 & High \\
+US-14 & As a cashier, I want to process sales and queue selected operations during temporary connectivity loss so that the point of sale keeps working offline. & 7 & High \\
+US-15 & As a channel administrator, I want to exchange products, categories, orders, and statuses with configured WooCommerce channels so that external storefronts stay synchronized. & 7 & Medium \\
+\bottomrule
+\end{tabular}
+\caption{Sprint backlog: clients, orders, promotions, and commerce channels}
+\label{tab:orders-promotions-backlog}
+\end{table}
+
+\section{Client Management Module}
+
+The Client Management module centralizes customer identity, contact
+information, loyalty, sales history, returns, and operational blocking
+state.
+
+\paragraph{Features.}
+\begin{longtable}{>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endhead
+Search and paginate clients & Browse the scoped client list with search and paginated results \\
+Create, view, edit, and remove permitted records & Manage client records subject to tenant scope and authorization \\
+Search by indexed email or phone & Look up clients quickly through their indexed email or phone fields \\
+Attach a client to orders and POS tickets & Link an existing client to manual orders and point-of-sale tickets \\
+Inspect order history & Review the orders previously associated with a client \\
+Maintain loyalty points & Track and update each client's accumulated loyalty points \\
+Record returns & Register product returns made by a client \\
+Expose blocking status & Surface whether a client is currently blocked from operations \\
+Manually review client information & Let staff manually examine and verify a client's information \\
+\bottomrule
+\end{longtable}
+
+\modulespec
+{clients}
+{Super Admin, CEO, Manager, Brand Manager, Employee, Cashier.}
+{Client access follows tenant scope; contact data must be valid; the
+current automatic blocking threshold is five returns; blocking and
+unblocking actions require authorization and should remain explainable
+to staff.}
+{Personal-data confidentiality; tenant isolation; indexed lookup
+performance; auditability; data accuracy; documented retention and
+consent; availability during order creation.}
+{Django models and scoped viewsets expose client records, related
+orders, loyalty, returns, and blocking information. Tests should verify
+tenant isolation, contact handling, loyalty updates, and the fifth-return
+boundary.}
+{Formalize privacy/retention policy; add explicit blocking explanations,
+manual-review audit, duplicate-client merge, and focused boundary tests.}
+
+Figure~\ref{fig:client-list} shows the representative client workspace.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Client administration with contact and sales context}
+  \label{fig:client-list}
+\end{figure}
+
+\section{Order Management Module}
+
+The Order Management module coordinates manual, POS, and WooCommerce
+orders from creation through confirmation, preparation, completion,
+cancellation, return, or exchange.
+
+\paragraph{Features.}
+\begin{longtable}{>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endhead
+Search, filter, paginate, prioritize, create, import, view, and edit orders & Manage the multi-source order queue with search, filtering, pagination, prioritization, creation, import, viewing, and editing \\
+Manage order lines and client data & Edit the line items of an order and the attached client information \\
+Calculate authoritative server-side prices & Recompute order prices on the backend so pricing stays authoritative \\
+Handle statuses \texttt{new}, \texttt{awaiting\_confirmation}, \texttt{confirmed}, \texttt{delayed}, \texttt{not\_answered}, \texttt{canceled}, \texttt{preparing}, \texttt{done}, \texttt{returned}, and \texttt{exchanged} & Drive each order through its validated lifecycle statuses \\
+Maintain separate payment, delivery, confirmation, and lifecycle fields & Track payment, delivery, confirmation, and lifecycle state as distinct fields \\
+Reserve, release, and consume stock & Apply transactional stock effects as an order progresses \\
+Acquire, heartbeat, expire, and take over edit locks & Coordinate concurrent edits through locks that renew, expire after inactivity, and can be taken over \\
+Record order logs and priority & Keep an audit log of order activity and its computed priority \\
+Auto-assign imported orders and configure the pool & Hand each new WooCommerce or API order to the eligible employee with the fewest open orders, and let managers choose who belongs to the auto-assignment pool \\
+\bottomrule
+\end{longtable}
+
+\modulespec
+{orders}
+{Super Admin, CEO, Manager, Brand Manager, Employee, Cashier.}
+{The backend recalculates price and validates transitions; stock effects
+are transactional and selected retries are idempotent; edit locks expire
+after 90 seconds unless renewed; tenant/channel permissions apply;
+lifecycle priority, client points, and creation time influence queue
+ordering.}
+{Transactional consistency; concurrency safety; idempotency;
+traceability; tenant isolation; indexed filtering; responsive queue
+updates; availability; deterministic pricing.}
+{Django services separate transitions, stock reservations, priority, and
+locking. Indexed models support status/channel/client/date queries.
+Extensive backend tests exercise lifecycle, delivery, stock, locking,
+and edge cases. Django Channels broadcasts order updates to connected
+clients over WebSockets, and Celery runs the asynchronous delivery and
+order tasks on Redis-backed queues.}
+{Generate tests from the complete transition matrix; measure lock
+contention; notify takeover in real time; broaden return/exchange and
+cross-channel acceptance scenarios.}
+
+\paragraph{Sequence Diagram.}
+The sequence diagram in Figure~\ref{fig:orders-sequence} describes the corresponding interaction between the participants.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.80\textwidth]{projet/images/OrdersWebHook.jpg}
+  \caption{Sequence diagram of the Order Management module}
+  \label{fig:orders-sequence}
+\end{figure}
+
+Figure~\ref{fig:order-list} shows the multi-source order queue.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Multi-source order queue with filters and lifecycle actions}
+  \label{fig:order-list}
+\end{figure}
+
+\paragraph{Order auto-assignment.}
+New orders that arrive from WooCommerce or the API are handed automatically
+to an employee. The system selects the eligible employee who currently holds
+the fewest open orders, and it breaks ties in favour of the employee who was
+assigned the longest time ago, so that the live workload spreads fairly across
+the team. Managers decide who takes part by enabling or disabling each employee
+in the auto-assignment pool, and an empty pool simply leaves new orders
+unassigned. A manager can also reassign an order by hand or distribute a batch
+in one action, and every assignment is written to the order audit log. The
+whole feature is gated by the \texttt{assign\_orders} permission and stays
+scoped to the company. Figure~\ref{fig:auto-assignment} shows the configuration
+of the auto-assignment pool, where each employee is added to or removed from the
+rotation.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Configuration of the order auto-assignment pool}
+  \label{fig:auto-assignment}
+\end{figure}
+
+\section{Promotion Management Module}
+
+The Promotion Management module defines time-bound product campaigns by
+channel and applies eligible rules during sales.
+
+\paragraph{Features.}
+\begin{longtable}{>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endhead
+List, search, create, view, edit, activate, disable, and remove campaigns & Manage the full lifecycle of promotion campaigns, including enabling and disabling them \\
+Group per-product rules with a UUID & Bundle individual per-product rules under a shared UUID identifier \\
+Select products and channels & Choose which products and sales channels a campaign targets \\
+Configure start/end dates, status, usage conditions, priority, and stackability & Set a campaign's validity window, status, usage conditions, priority, and whether it can combine with others \\
+Evaluate eligible promotions for POS and orders & Determine which promotions apply during point-of-sale and order pricing \\
+Present campaigns as management units & Display campaigns as cohesive units rather than as raw storage rows \\
+\bottomrule
+\end{longtable}
+
+\modulespec
+{promotions}
+{Super Admin, CEO, Manager, Brand Manager, Cashier.}
+{Eligibility depends on channel, date, status, and usage; priority
+participates when rules overlap; stackability controls combinations;
+final order pricing is server-authoritative; grouped rows must remain
+consistent.}
+{Deterministic pricing; date/timezone correctness; channel isolation;
+calculation performance; auditability; predictable rounding; consistency
+between online and offline evaluation.}
+{Django models store product-level rows grouped by UUID. Services filter
+eligibility and priority; React presents campaigns rather than storage
+rows. No dedicated promotion test module was found.}
+{Add focused tests for date boundaries, timezones, priority ties,
+stackability, usage limits, rounding, disabled rules, and offline parity.}
+
+\paragraph{Sequence Diagram.}
+The sequence diagram in Figure~\ref{fig:promotions-sequence} describes the corresponding interaction between the participants.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Sequence diagram of the Promotion Management module}
+  \label{fig:promotions-sequence}
+\end{figure}
+
+Figure~\ref{fig:promotion-list} illustrates campaign management.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Promotion campaigns by products, dates, and channels}
+  \label{fig:promotion-list}
+\end{figure}
+
+\section{Point-of-Sale and Offline Module}
+
+The Point-of-Sale and Offline module supports cashier sales and queues
+selected ticket, expense, and deposit operations during temporary
+connectivity loss.
+
+\paragraph{Features.}
+\begin{longtable}{>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endhead
+Search cached or online products & Look up products from the local cache or, when online, from the server \\
+Build and edit a basket & Assemble and modify the items of a sale before checkout \\
+Aggregate required components & Combine the components required by the basket's items \\
+Associate a client & Attach a client to the current ticket \\
+Apply promotion data & Use cached or available promotion data when pricing the ticket \\
+Check local stock & Verify item availability against locally cached stock \\
+Calculate ticket totals & Compute the totals for the current sale \\
+Create online tickets & Submit tickets directly to the backend while connected \\
+Cache products and promotions & Store product and promotion data locally for offline use \\
+Queue offline tickets & Hold tickets created without connectivity for later synchronization \\
+Persist synchronization state & Keep the synchronization state durable across reloads \\
+Queue expenses and deposits & Hold expense and deposit operations while offline \\
+Retry after connectivity returns & Resubmit queued operations once the connection is restored \\
+Update local status from server results & Reconcile local records with the outcomes returned by the server \\
+Load the PWA application shell & Serve the progressive web application shell via the service worker \\
+\bottomrule
+\end{longtable}
+
+\modulespec
+{pos}
+{Super Admin, CEO, Manager, Brand Manager, Cashier.}
+{Local data is temporary and the backend remains authoritative; queued
+operations need stable identifiers; stock and pricing are revalidated on
+synchronization; duplicate submission must be limited; stale local stock
+may produce a controlled rejection.}
+{Offline availability; idempotent synchronization; recoverability after
+reload; local-data confidentiality; responsive product lookup; queue
+observability; consistent online/offline totals.}
+{IndexedDB stores catalogue, promotion, ticket, expense, and deposit
+data. JavaScript maps support keyed lookup and requirement aggregation;
+the service worker supplies the application shell; backend endpoints
+validate synchronized operations.}
+{Add frontend automated tests, explicit conflict resolution, multi-tab
+and multi-device scenarios, queue diagnostics, partial-failure recovery,
+and stronger local-data protection.}
+
+\paragraph{Sequence Diagram.}
+The sequence diagram in Figure~\ref{fig:pos-sequence} describes the corresponding interaction between the participants.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Sequence diagram of the Point-of-Sale and Offline module}
+  \label{fig:pos-sequence}
+\end{figure}
+
+Figure~\ref{fig:pos-page} shows the cashier workspace.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Point-of-sale workspace with basket and client context}
+  \label{fig:pos-page}
+\end{figure}
+
+\section{WooCommerce Integration Module}
+
+The WooCommerce Integration module exchanges products, categories,
+orders, and selected statuses with configured WooCommerce channels
+through the official REST API \cite{woocommerce}.
+
+\paragraph{Features.}
+\begin{longtable}{>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endhead
+Configure channel credentials and endpoints & Set up the credentials and endpoints for each WooCommerce channel \\
+Receive webhooks & Accept event notifications pushed from WooCommerce \\
+Perform incremental polling tasks & Periodically poll the channel for incremental changes \\
+Import orders & Bring external WooCommerce orders into the platform \\
+Match external products and categories & Map external products and categories to local records deterministically \\
+Create/update local synchronization records & Persist and update the local records that track synchronization \\
+Count events and results & Tally the synchronization events and their outcomes \\
+Map statuses & Translate WooCommerce statuses to the platform's order statuses \\
+Optionally push selected status changes & Send selected status changes back to WooCommerce when configured \\
+Expose imported orders in the main queue & Surface imported orders alongside others in the shared order queue \\
+Retry background operations & Re-run failed background synchronization operations \\
+\bottomrule
+\end{longtable}
+
+\modulespec
+{woocommerce}
+{Super Admin, CEO, Manager, Brand Manager.}
+{External identifiers are scoped by channel or brand; secrets must not
+appear in logs/UI; repeated webhooks and polls should be idempotent;
+payloads require validation; product matching must be deterministic;
+only authorized channels synchronize.}
+{Credential confidentiality; webhook authenticity; idempotency;
+retryability; observability; external-failure isolation; tenant/channel
+separation; eventual synchronization; API-rate awareness.}
+{Django connector services, webhook routes, Celery tasks, mapping fields,
+and synchronization events implement the integration. A 15-minute
+schedule is configured, but the supplied Compose topology does not start
+Celery Beat.}
+{Deploy a scheduler; verify webhook signatures; add connector-health and
+retry dashboards, secret rotation, dead-letter handling, and dedicated
+integration tests.}
+
+\paragraph{Sequence Diagram.}
+The sequence diagram in Figure~\ref{fig:woocommerce-sequence} describes the corresponding interaction between the participants.
+
+\begin{figure}[H]
+  \centering
+  % TODO: Insert the corresponding figure here before final submission.
+  \caption{Sequence diagram of the WooCommerce Integration module}
+  \label{fig:woocommerce-sequence}
+\end{figure}
+
+Imported WooCommerce orders are reviewed through the shared order
+interface in Figure~\ref{fig:order-list}; no separate connector
+screenshot is duplicated in the main report.
+
+\section{Conclusion}
+
+Client, order, promotion, POS, and WooCommerce modules connect customer
+data to sales and stock. Their critical qualities are transactional
+state changes, deterministic pricing, concurrency control, offline
+recovery, and idempotent external synchronization.
