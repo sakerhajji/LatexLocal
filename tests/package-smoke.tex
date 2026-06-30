@@ -1,0 +1,57 @@
+\documentclass[14pt]{extreport}
+
+\usepackage[a4paper,top=3cm,bottom=3cm,left=3.5cm,right=3cm,marginparwidth=1.75cm,headheight=22pt]{geometry}
+\usepackage{amsmath}
+\usepackage{cite}
+\usepackage{minted}
+\usepackage[titletoc]{appendix}
+\usepackage[export]{adjustbox}
+\usepackage[nottoc,notlot,notlof]{tocbibind}
+\usepackage[labelfont=bf,textfont=bf]{caption}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[bottom]{footmisc}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{setspace}
+\usepackage{subfigure}
+\usepackage{amssymb}
+\usepackage{lipsum}
+\usepackage{fancyhdr}
+\usepackage{url}
+\usepackage{tabularx}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[english]{babel}
+\usepackage{amsthm}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}[theorem]
+\newtheorem{lemma}[theorem]{Lemma}
+
+\begin{document}
+\chapter{Package Smoke Test}
+
+\begin{theorem}
+For every real number \(x\), \(x^2 \geq 0\).
+\end{theorem}
+
+\begin{minted}{python}
+def hello():
+    print("minted works")
+\end{minted}
+
+\begin{table}[H]
+  \centering
+  \begin{tabularx}{0.7\textwidth}{Xr}
+    \toprule
+    Package & Status \\
+    \midrule
+    TeX Live dependencies & Available \\
+    Pygments highlighting & Available \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Package verification}
+\end{table}
+
+\end{document}

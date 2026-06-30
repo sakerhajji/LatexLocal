@@ -6,7 +6,9 @@ It includes:
 - Overleaf Community Edition with a public `/register` page.
 - MongoDB 8 replica set and Redis 6.2.
 - Local LaTeX compilation configured for Community Edition.
-- TeX Live's `times` package for Times-compatible report fonts.
+- Common report packages including `minted`, `caption`, `adjustbox`,
+  `tocbibind`, `subfigure`, and Times-compatible fonts.
+- Python Pygments support for highlighted `minted` source code.
 - Persistent Docker volumes for projects, accounts, and application data.
 
 ## Requirements
@@ -50,6 +52,10 @@ Open:
 
 The first Docker build installs the additional TeX font package and can take a
 few minutes. Later starts reuse the built image.
+
+Standard LaTeX's `report` class supports only 10pt, 11pt, and 12pt text. For a
+14pt report, use `\documentclass[14pt]{extreport}`; the required `extsizes`
+package is included in this image.
 
 ## Create An Administrator
 
