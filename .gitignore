@@ -1,31 +1,7 @@
-# LaTeX build outputs
-*.aux
-*.bbl
-*.bcf
-*.blg
-*.fdb_latexmk
-*.fls
-*.glg
-*.glo
-*.gls
-*.idx
-*.ilg
-*.ind
-*.lof
+.env
+.DS_Store
+backups/
+data/
 *.log
-*.lot
-*.nav
-*.out
-*.run.xml
-*.snm
-*.stdout
-*.synctex.gz
-*.toc
-*.vrb
-
-# Generated root outputs from Overleaf/latexmk
-main.pdf
-output.pdf
-
-# Overleaf compile cache metadata
-.project-sync-state
+*.tar
+*.tar.gz

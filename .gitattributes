@@ -1,7 +1,7 @@
-*.bib text eol=lf
-*.cls text eol=lf
-*.sty text eol=lf
-*.tex text eol=lf
-*.tikz text eol=lf
-*.puml text eol=lf
-*.svg text eol=lf
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary

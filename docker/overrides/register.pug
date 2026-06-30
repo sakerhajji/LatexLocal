@@ -1,0 +1,72 @@
+extends ../layout-marketing
+
+block content
+	main#main-content.content.content-alt
+		.container
+			.row
+				.registration-message
+					if sharedProjectData.user_first_name !== undefined
+						h1 #{translate("user_wants_you_to_see_project", {username:sharedProjectData.user_first_name, projectname:""})}
+							em #{sharedProjectData.project_name}
+						div
+							| #{translate("join_sl_to_view_project")}.
+						div
+							| #{translate("already_have_sl_account")}
+							|
+							a(href='/login') #{translate("login_here")}
+					else if newTemplateData.templateName !== undefined
+						h1 #{translate("register_to_edit_template", {templateName:newTemplateData.templateName})}
+
+						div #{translate("already_have_sl_account")}
+							|
+							a(href='/login') #{translate("login_here")}
+
+			.row
+				.col-lg-6.offset-lg-3.col-xl-4.offset-xl-4
+					.card
+						.card-body
+							.page-header
+								h1 #{translate("register")}
+							form(name='registerForm' data-ol-async-form action='/register' method='POST')
+								input(name='_csrf' type='hidden' value=csrfToken)
+								+formMessagesNewStyle
+								+customFormMessageNewStyle('email-already-registered', 'danger')
+									| This email is already registered.
+									|
+									a(href='/login') Log in instead.
+								+customFormMessageNewStyle('password-mismatch', 'danger')
+									| The passwords do not match.
+								+customFormMessageNewStyle('invalid-registration', 'danger')
+									| Please use a valid email and a password with at least 8 characters.
+								.form-group
+									label(for='email') #{translate("email")}
+									input#email.form-control(
+										name='email'
+										type='email'
+										required
+										autofocus='true'
+										autocomplete='username'
+									)
+								.form-group
+									label(for='password') #{translate("password")}
+									input#password.form-control(
+										name='password'
+										type='password'
+										autocomplete='new-password'
+										required
+										minlength=settings.passwordStrengthOptions.length.min
+									)
+								.form-group
+									label(for='passwordConfirmation') Confirm password
+									input#passwordConfirmation.form-control(
+										name='passwordConfirmation'
+										type='password'
+										autocomplete='new-password'
+										required
+										minlength=settings.passwordStrengthOptions.length.min
+									)
+								.actions
+									button.btn-primary.btn(type='submit' data-ol-disabled-inflight)
+										span(data-ol-inflight='idle') Create account
+										span(hidden data-ol-inflight='pending') Creating account...
+									a.float-end(href='/login') Log in
